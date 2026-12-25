@@ -41,6 +41,7 @@ npm i -g https://github.com/rustemmustafingovua-byte/mcp-doctor/releases/downloa
 | **Probes stdio and streamable-HTTP servers** | starts the process, completes the MCP handshake, lists the tools |
 | **Classifies the failure** | spawn / handshake / timeout / auth / empty — not a stack trace |
 | **Reads your OpenCode config** | every enabled server in one pass, with latency |
+| **Checks a whole fleet** | `--servers servers.json`, exit 1 when anything is broken |
 | **Machine readable** | --json for CI |
 
 
@@ -49,8 +50,32 @@ npm i -g https://github.com/rustemmustafingovua-byte/mcp-doctor/releases/downloa
 ```bash
 mcp-doctor
 mcp-doctor --url https://example.com/mcp
+mcp-doctor --servers servers.json
 mcp-doctor --json
 ```
+
+### Checking a fleet
+
+`--servers <file>` probes every server in one JSON file, which is what a CI job needs:
+
+```json
+{
+  "filesystem": { "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."] },
+  "billing": { "url": "https://mcp.example.com/mcp" },
+  "legacy": { "url": "https://old.example.com/mcp", "enabled": false }
+}
+```
+
+The file may also be an array of `{ "name": "...", ... }` entries, or either form under a `"servers"` or `"mcpServers"` (Claude Desktop) key. Entries with `"enabled": false` are skipped. A local server's `command` can be an array or a string plus `args`.
+
+```bash
+mcp-doctor --servers servers.json          # human output
+mcp-doctor --servers servers.json --json   # machine output
+```
+
+> **Warning:** probing a local server runs the `command` from the file. Only run `--servers` (or a config) you trust, exactly as you would run the commands yourself.
+
+The exit code is **1** when any server is broken, in both output modes, so the step fails the build. An empty file is exit code 2.
 
 ## CLI
 
@@ -61,9 +86,11 @@ USAGE
   mcp-doctor                          read ~/.config/opencode/opencode.jsonc
   mcp-doctor --url https://host/mcp   probe one remote server
   mcp-doctor --cmd "npx -y server"    probe one stdio server
+  mcp-doctor --servers servers.json   probe every server listed in a file
 
 COMMANDS / OPTIONS
   --config <path>  config file to read
+  --servers <file> JSON file of servers to probe (name -> entry, or an array)
   --url <url>      probe a single remote MCP server
   --cmd <command>  probe a single stdio MCP server
   --timeout <ms>   handshake timeout (default 15000)
